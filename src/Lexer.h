@@ -49,5 +49,4 @@ public:
 
     std::vector<Token> analizar();
 };
-
 #endif

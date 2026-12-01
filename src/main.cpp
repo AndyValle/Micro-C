@@ -8,6 +8,7 @@
 #include "Parser.h"
 #include "Semantico.h"
 #include "GeneradorIR.h"
+#include "Optimizador.h"
 #include "ASTPrinter.h"
 
 using namespace std;
@@ -20,6 +21,7 @@ using namespace std;
 //   --tokens        muestra tambien la tabla de tokens
 //   --simbolos      muestra tambien la tabla de simbolos
 //   --cuadruplas    muestra el codigo intermedio (cuadruplas)
+//   --optimizar     muestra el codigo intermedio ya optimizado
 //
 // El compilador se detiene en el primer error.
 // ==================================================
@@ -109,12 +111,53 @@ void imprimirSimbolos(const vector<EntradaTabla>& registro)
 }
 
 
+void imprimirOptimizaciones(const vector<pair<string, int>>& estadisticas,
+                            int antes, int despues)
+{
+    cout << "==========================================================" << endl;
+    cout << "                      OPTIMIZACIONES                      " << endl;
+    cout << "==========================================================" << endl;
+    cout << endl;
+
+    int reduccion = antes - despues;
+    int porcentaje = antes > 0 ? (reduccion * 100) / antes : 0;
+
+    cout << "  Cuadruplas antes:    " << antes << endl;
+    cout << "  Cuadruplas despues:  " << despues << endl;
+    cout << "  Reduccion:           " << reduccion << " (" << porcentaje << "%)" << endl;
+    cout << endl;
+
+    cout << "  "
+         << left << setw(42) << "TECNICA"
+         << "VECES" << endl;
+
+    cout << "  "
+         << left << setw(42) << "-------"
+         << "-----" << endl;
+
+    if (estadisticas.empty())
+    {
+        cout << "  (no hubo nada que optimizar)" << endl;
+    }
+
+    for (const auto& par : estadisticas)
+    {
+        cout << "  "
+             << left << setw(42) << par.first
+             << par.second << endl;
+    }
+
+    cout << endl;
+}
+
+
 int main(int argc, char* argv[])
 {
     string ruta;
     bool mostrarTokens = false;
     bool mostrarSimbolos = false;
     bool mostrarCuadruplas = false;
+    bool mostrarOptimizado = false;
 
     for (int i = 1; i < argc; i++)
     {
@@ -132,6 +175,10 @@ int main(int argc, char* argv[])
         {
             mostrarCuadruplas = true;
         }
+        else if (arg == "--optimizar")
+        {
+            mostrarOptimizado = true;
+        }
         else
         {
             ruta = arg;
@@ -140,7 +187,7 @@ int main(int argc, char* argv[])
 
     if (ruta.empty())
     {
-        cerr << "Uso: ./microc archivo.c [--tokens] [--simbolos] [--cuadruplas]" << endl;
+        cerr << "Uso: ./microc archivo.c [--tokens] [--simbolos] [--cuadruplas] [--optimizar]" << endl;
         return 1;
     }
 
@@ -209,6 +256,21 @@ int main(int argc, char* argv[])
         if (mostrarCuadruplas)
         {
             imprimirCodigoIntermedio(ir);
+        }
+
+        // 5. Optimizacion (sobre una copia, para poder comparar)
+        if (mostrarOptimizado)
+        {
+            ProgramaIR optimizado = ir;
+
+            Optimizador optimizador(optimizado);
+            optimizador.optimizar();
+
+            imprimirCodigoIntermedio(optimizado, "CODIGO INTERMEDIO OPTIMIZADO");
+
+            imprimirOptimizaciones(optimizador.estadisticas(),
+                                   ir.totalCuadruplas(),
+                                   optimizado.totalCuadruplas());
         }
     }
     catch (const ErrorCompilador& e)

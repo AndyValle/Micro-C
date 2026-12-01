@@ -180,10 +180,13 @@ inline std::string textoOperando(const Operando& o, const ProgramaIR& ir)
 }
 
 
-inline void imprimirCodigoIntermedio(const ProgramaIR& ir)
+inline void imprimirCodigoIntermedio(const ProgramaIR& ir,
+                                     const std::string& titulo = "CODIGO INTERMEDIO")
 {
+    int relleno = (58 - static_cast<int>(titulo.size())) / 2;
+
     std::cout << "==========================================================" << std::endl;
-    std::cout << "                    CODIGO INTERMEDIO                     " << std::endl;
+    std::cout << std::string(relleno > 0 ? relleno : 0, ' ') << titulo << std::endl;
     std::cout << "==========================================================" << std::endl;
     std::cout << std::endl;
 
