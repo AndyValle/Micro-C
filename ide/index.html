@@ -1,0 +1,662 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Micro-C IDE</title>
+<style>
+:root {
+  --fondo: #f4f5f7;
+  --panel: #ffffff;
+  --borde: #d8dce2;
+  --texto: #1b2430;
+  --suave: #667085;
+  --acento: #2457d6;
+  --acento-texto: #ffffff;
+  --ok: #17794a;
+  --error: #c62828;
+  --marca: rgba(198, 40, 40, 0.16);
+  --gutter: #f0f2f5;
+  --sombra: 0 1px 2px rgba(16, 24, 40, 0.06);
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --fondo: #12151a;
+    --panel: #1a1e25;
+    --borde: #2c323c;
+    --texto: #e6e9ef;
+    --suave: #98a2b3;
+    --acento: #6d93f2;
+    --acento-texto: #0d1117;
+    --ok: #4cc38a;
+    --error: #ff6b6b;
+    --marca: rgba(255, 107, 107, 0.18);
+    --gutter: #161a20;
+    --sombra: none;
+  }
+}
+
+* { box-sizing: border-box; }
+
+html, body { height: 100%; margin: 0; }
+
+body {
+  display: flex;
+  flex-direction: column;
+  background: var(--fondo);
+  color: var(--texto);
+  font: 14px/1.4 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+}
+
+header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 10px 16px;
+  background: var(--panel);
+  border-bottom: 1px solid var(--borde);
+}
+
+h1 { margin: 0; font-size: 17px; font-weight: 650; letter-spacing: 0.2px; }
+h1 span { color: var(--acento); }
+
+.acciones { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+
+button, select {
+  font: inherit;
+  color: var(--texto);
+  background: var(--panel);
+  border: 1px solid var(--borde);
+  border-radius: 7px;
+  padding: 6px 12px;
+  cursor: pointer;
+}
+
+button:hover, select:hover { border-color: var(--acento); }
+button:disabled { opacity: 0.55; cursor: default; }
+
+button.primario {
+  background: var(--acento);
+  border-color: var(--acento);
+  color: var(--acento-texto);
+  font-weight: 600;
+}
+
+main {
+  flex: 1;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 12px;
+  padding: 12px 16px;
+}
+
+@media (max-width: 900px) {
+  main { grid-template-columns: 1fr; grid-auto-rows: minmax(320px, 1fr); }
+}
+
+.panel {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  background: var(--panel);
+  border: 1px solid var(--borde);
+  border-radius: 10px;
+  box-shadow: var(--sombra);
+  overflow: hidden;
+}
+
+.barra {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 7px 12px;
+  border-bottom: 1px solid var(--borde);
+  color: var(--suave);
+  font-size: 12.5px;
+}
+
+/* ---------- Editor ---------- */
+
+.editor-caja { flex: 1; min-height: 0; display: flex; }
+
+#gutter {
+  flex: none;
+  width: 46px;
+  padding: 10px 0;
+  overflow: hidden;
+  background: var(--gutter);
+  border-right: 1px solid var(--borde);
+  color: var(--suave);
+  text-align: right;
+  user-select: none;
+}
+
+#gutter div { padding-right: 9px; }
+#gutter div.error { color: var(--error); font-weight: 700; background: var(--marca); }
+
+.area { position: relative; flex: 1; min-width: 0; }
+
+#editor, #salida {
+  font: 13.5px/20px ui-monospace, SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace;
+  tab-size: 2;
+}
+
+#editor {
+  display: block;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  padding: 10px 12px;
+  border: 0;
+  outline: 0;
+  resize: none;
+  white-space: pre;
+  overflow: auto;
+  background: transparent;
+  color: var(--texto);
+}
+
+#marcaError {
+  position: absolute;
+  left: 0;
+  right: 0;
+  height: 20px;
+  background: var(--marca);
+  pointer-events: none;
+}
+
+/* ---------- Salida ---------- */
+
+.fases { display: flex; flex-wrap: wrap; gap: 6px; padding: 9px 12px; border-bottom: 1px solid var(--borde); }
+
+.fase {
+  padding: 2px 10px;
+  border: 1px solid var(--borde);
+  border-radius: 999px;
+  color: var(--suave);
+  font-size: 12.5px;
+}
+.fase.ok { color: var(--ok); border-color: var(--ok); }
+.fase.error { color: var(--error); border-color: var(--error); font-weight: 600; }
+
+.tabs { display: flex; flex-wrap: wrap; gap: 4px; padding: 8px 12px 0; border-bottom: 1px solid var(--borde); }
+
+.tabs button {
+  border: 0;
+  border-bottom: 2px solid transparent;
+  border-radius: 0;
+  background: transparent;
+  color: var(--suave);
+  padding: 6px 10px;
+}
+.tabs button.activa { color: var(--acento); border-bottom-color: var(--acento); font-weight: 600; }
+
+#salida {
+  flex: 1;
+  min-height: 0;
+  margin: 0;
+  padding: 10px 14px;
+  overflow: auto;
+  white-space: pre;
+}
+
+.vacio { color: var(--suave); font: 14px/1.5 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; white-space: normal; }
+
+/* ---------- Consola ---------- */
+
+footer {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+  padding: 9px 16px;
+  background: var(--panel);
+  border-top: 1px solid var(--borde);
+  min-height: 42px;
+}
+
+footer .estado { font-weight: 650; }
+footer .estado.ok { color: var(--ok); }
+footer .estado.error { color: var(--error); }
+footer .detalle { color: var(--texto); flex: 1; min-width: 200px; }
+footer .resumen { color: var(--suave); }
+</style>
+</head>
+<body>
+
+<header>
+  <h1>Micro-C <span>IDE</span></h1>
+  <div class="acciones">
+    <button id="btnNuevo">Nuevo</button>
+    <button id="btnAbrir">Abrir…</button>
+    <select id="ejemplos" aria-label="Ejemplos">
+      <option value="">Ejemplos…</option>
+    </select>
+    <button id="btnGuardar">Guardar</button>
+    <button id="btnCompilar" class="primario" title="Ctrl/Cmd + Enter">▶ Compilar</button>
+    <input type="file" id="archivo" accept=".c,.txt,text/plain" hidden>
+  </div>
+</header>
+
+<main>
+  <section class="panel">
+    <div class="barra"><span id="nombreArchivo">sin_titulo.c</span><span id="posicion">Ln 1, Col 1</span></div>
+    <div class="editor-caja">
+      <div id="gutter" aria-hidden="true"></div>
+      <div class="area">
+        <textarea id="editor" spellcheck="false" wrap="off" aria-label="Código fuente"></textarea>
+        <div id="marcaError" hidden></div>
+      </div>
+    </div>
+  </section>
+
+  <section class="panel">
+    <div class="fases" id="fases"></div>
+    <div class="tabs" id="tabs"></div>
+    <pre id="salida"></pre>
+  </section>
+</main>
+
+<footer id="consola"></footer>
+
+<script src="utilidades.js"></script>
+<script>
+(function () {
+  'use strict';
+
+  const $ = (selector) => document.querySelector(selector);
+
+  const editor = $('#editor');
+  const gutter = $('#gutter');
+  const marca = $('#marcaError');
+  const salida = $('#salida');
+
+  const ALTO_LINEA = 20;
+  const RELLENO = 10;
+  const CLAVE_GUARDADO = 'microc-ide-codigo';
+
+  const PESTANAS = [
+    ['tokens', 'Tokens'],
+    ['ast', 'AST'],
+    ['semantico', 'Semántico'],
+    ['simbolos', 'Símbolos'],
+    ['cuadruplas', 'Cuádruplas'],
+    ['optimizado', 'Optimizado'],
+  ];
+
+  let nombreArchivo = 'sin_titulo.c';
+  let errorActual = null;
+  let resultados = {};
+  let pestanaActiva = 'ast';
+
+  // ---------- Almacenamiento (puede fallar; la pagina funciona igual) ----------
+
+  function guardarLocal() {
+    try { localStorage.setItem(CLAVE_GUARDADO, editor.value); } catch (e) { /* sin almacenamiento */ }
+  }
+
+  function leerLocal() {
+    try { return localStorage.getItem(CLAVE_GUARDADO); } catch (e) { return null; }
+  }
+
+  // ---------- Editor ----------
+
+  function numerarLineas() {
+    const total = editor.value.split('\n').length;
+
+    if (gutter.childElementCount !== total) {
+      const fragmento = document.createDocumentFragment();
+
+      for (let i = 1; i <= total; i++) {
+        const fila = document.createElement('div');
+        fila.textContent = i;
+        fragmento.appendChild(fila);
+      }
+
+      gutter.replaceChildren(fragmento);
+    }
+
+    marcarError();
+  }
+
+  function marcarError() {
+    for (const fila of gutter.querySelectorAll('.error')) fila.classList.remove('error');
+
+    if (!errorActual) {
+      marca.hidden = true;
+      return;
+    }
+
+    const fila = gutter.children[errorActual.linea - 1];
+    if (fila) fila.classList.add('error');
+
+    const arriba = RELLENO + (errorActual.linea - 1) * ALTO_LINEA - editor.scrollTop;
+
+    marca.style.top = arriba + 'px';
+    marca.hidden = arriba < -ALTO_LINEA || arriba > editor.clientHeight;
+  }
+
+  function sincronizarScroll() {
+    gutter.scrollTop = editor.scrollTop;
+    marcarError();
+  }
+
+  function actualizarPosicion() {
+    const antes = editor.value.slice(0, editor.selectionStart);
+    const linea = antes.split('\n').length;
+    const columna = antes.length - antes.lastIndexOf('\n');
+
+    $('#posicion').textContent = 'Ln ' + linea + ', Col ' + columna;
+  }
+
+  function irAlError() {
+    if (!errorActual) return;
+
+    const posicion = posicionEnTexto(editor.value, errorActual.linea, errorActual.columna);
+
+    editor.focus();
+    editor.setSelectionRange(posicion, posicion);
+    editor.scrollTop = Math.max(0, (errorActual.linea - 4) * ALTO_LINEA);
+    actualizarPosicion();
+    sincronizarScroll();
+  }
+
+  function ponerCodigo(texto, nombre) {
+    editor.value = texto;
+    nombreArchivo = nombre || 'sin_titulo.c';
+    $('#nombreArchivo').textContent = nombreArchivo;
+
+    errorActual = null;
+    editor.scrollTop = 0;
+    numerarLineas();
+    actualizarPosicion();
+    guardarLocal();
+    limpiarResultados();
+  }
+
+  // ---------- Resultados ----------
+
+  function limpiarResultados() {
+    resultados = {};
+    dibujarFases(estadoFases(false, null));
+    dibujarPestanas();
+    mostrarConsola(null);
+  }
+
+  function dibujarFases(fases) {
+    const contenedor = $('#fases');
+    contenedor.replaceChildren();
+
+    for (const fase of fases) {
+      const chip = document.createElement('span');
+      const icono = fase.estado === 'ok' ? '✓ ' : fase.estado === 'error' ? '✗ ' : '• ';
+
+      chip.className = 'fase ' + fase.estado;
+      chip.textContent = icono + fase.nombre;
+      contenedor.appendChild(chip);
+    }
+  }
+
+  function dibujarPestanas() {
+    const barra = $('#tabs');
+    barra.replaceChildren();
+
+    const disponibles = PESTANAS.filter(([clave]) => clave in resultados);
+
+    if (disponibles.length === 0) {
+      salida.className = 'vacio';
+      salida.textContent = 'Escribe o abre un programa y pulsa «Compilar» (Ctrl/Cmd + Enter).';
+      return;
+    }
+
+    if (!(pestanaActiva in resultados)) pestanaActiva = disponibles[0][0];
+
+    for (const [clave, titulo] of disponibles) {
+      const boton = document.createElement('button');
+
+      boton.textContent = titulo;
+      boton.className = clave === pestanaActiva ? 'activa' : '';
+      boton.addEventListener('click', () => { pestanaActiva = clave; dibujarPestanas(); });
+      barra.appendChild(boton);
+    }
+
+    salida.className = '';
+    salida.textContent = resultados[pestanaActiva];
+  }
+
+  function mostrarConsola(contenido) {
+    const consola = $('#consola');
+    consola.replaceChildren();
+
+    if (!contenido) {
+      const texto = document.createElement('span');
+
+      texto.className = 'resumen';
+      texto.textContent = 'Listo.';
+      consola.appendChild(texto);
+      return;
+    }
+
+    const estado = document.createElement('span');
+    estado.className = 'estado ' + (contenido.ok ? 'ok' : 'error');
+    estado.textContent = contenido.titulo;
+    consola.appendChild(estado);
+
+    const detalle = document.createElement('span');
+    detalle.className = 'detalle';
+    detalle.textContent = contenido.detalle;
+    consola.appendChild(detalle);
+
+    if (contenido.irAlError) {
+      const boton = document.createElement('button');
+
+      boton.textContent = 'Ir al error';
+      boton.addEventListener('click', irAlError);
+      consola.appendChild(boton);
+    }
+
+    if (contenido.resumen) {
+      const resumen = document.createElement('span');
+
+      resumen.className = 'resumen';
+      resumen.textContent = contenido.resumen;
+      consola.appendChild(resumen);
+    }
+  }
+
+  // ---------- Compilar ----------
+
+  async function compilar() {
+    const boton = $('#btnCompilar');
+
+    boton.disabled = true;
+    boton.textContent = 'Compilando…';
+
+    try {
+      const respuesta = await fetch('/api/compilar', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ codigo: editor.value }),
+      });
+
+      const datos = await respuesta.json();
+
+      if (!respuesta.ok) {
+        throw new Error(datos.error || 'error del servidor');
+      }
+
+      mostrarResultado(datos);
+    } catch (e) {
+      resultados = {};
+      errorActual = null;
+      numerarLineas();
+      dibujarFases(estadoFases(false, null));
+      dibujarPestanas();
+      mostrarConsola({ ok: false, titulo: '✗ No se pudo compilar', detalle: String(e.message || e) });
+    } finally {
+      boton.disabled = false;
+      boton.textContent = '▶ Compilar';
+    }
+  }
+
+  function mostrarResultado(datos) {
+    resultados = separarSalida(datos.salida);
+    errorActual = datos.ok ? null : leerError(datos.errores);
+
+    numerarLineas();
+    dibujarFases(estadoFases(datos.ok, errorActual));
+
+    if (datos.ok) {
+      pestanaActiva = 'ast';
+    }
+
+    dibujarPestanas();
+
+    if (datos.ok) {
+      const linea = /Codigo intermedio generado: ([^\n]*)/.exec(datos.salida);
+
+      mostrarConsola({
+        ok: true,
+        titulo: '✓ Compilación exitosa',
+        detalle: 'Sin errores léxicos, sintácticos ni semánticos.',
+        resumen: linea ? linea[1] : '',
+      });
+      return;
+    }
+
+    if (errorActual) {
+      const fases = { lexico: 'léxico', sintactico: 'sintáctico', semantico: 'semántico' };
+
+      mostrarConsola({
+        ok: false,
+        titulo: '✗ Error ' + (fases[errorActual.fase] || errorActual.fase),
+        detalle: 'Línea ' + errorActual.linea + ', columna ' + errorActual.columna + ': ' + errorActual.mensaje,
+        irAlError: true,
+      });
+
+      irAlError();
+      return;
+    }
+
+    mostrarConsola({ ok: false, titulo: '✗ Error', detalle: (datos.errores || 'Error desconocido').trim() });
+  }
+
+  // ---------- Archivos ----------
+
+  function abrirArchivo(archivo) {
+    if (!archivo) return;
+
+    const lector = new FileReader();
+
+    lector.onload = () => ponerCodigo(String(lector.result), archivo.name);
+    lector.readAsText(archivo);
+  }
+
+  function guardarArchivo() {
+    const nombre = nombreArchivo.endsWith('.c') ? nombreArchivo : nombreArchivo + '.c';
+    const enlace = document.createElement('a');
+
+    enlace.href = URL.createObjectURL(new Blob([editor.value], { type: 'text/plain;charset=utf-8' }));
+    enlace.download = nombre;
+    enlace.click();
+    URL.revokeObjectURL(enlace.href);
+  }
+
+  async function cargarEjemplo(nombre) {
+    const respuesta = await fetch('/api/ejemplo?nombre=' + encodeURIComponent(nombre));
+
+    if (!respuesta.ok) return false;
+
+    const datos = await respuesta.json();
+
+    ponerCodigo(datos.codigo, datos.nombre);
+    return true;
+  }
+
+  async function llenarEjemplos() {
+    try {
+      const respuesta = await fetch('/api/ejemplos');
+      const datos = await respuesta.json();
+
+      for (const nombre of datos.ejemplos) {
+        const opcion = document.createElement('option');
+
+        opcion.value = nombre;
+        opcion.textContent = nombre;
+        $('#ejemplos').appendChild(opcion);
+      }
+    } catch (e) { /* sin ejemplos */ }
+  }
+
+  // ---------- Eventos ----------
+
+  editor.addEventListener('input', () => {
+    errorActual = null;
+    numerarLineas();
+    actualizarPosicion();
+    guardarLocal();
+  });
+
+  editor.addEventListener('scroll', sincronizarScroll);
+  editor.addEventListener('keyup', actualizarPosicion);
+  editor.addEventListener('click', actualizarPosicion);
+  window.addEventListener('resize', marcarError);
+
+  editor.addEventListener('keydown', (e) => {
+    if (e.key === 'Tab') {
+      e.preventDefault();
+      editor.setRangeText('  ', editor.selectionStart, editor.selectionEnd, 'end');
+      editor.dispatchEvent(new Event('input'));
+    }
+  });
+
+  document.addEventListener('keydown', (e) => {
+    const control = e.ctrlKey || e.metaKey;
+
+    if (control && e.key === 'Enter') { e.preventDefault(); compilar(); }
+    if (control && e.key.toLowerCase() === 's') { e.preventDefault(); guardarArchivo(); }
+  });
+
+  editor.addEventListener('dragover', (e) => e.preventDefault());
+  editor.addEventListener('drop', (e) => {
+    e.preventDefault();
+    abrirArchivo(e.dataTransfer.files[0]);
+  });
+
+  $('#btnCompilar').addEventListener('click', compilar);
+  $('#btnGuardar').addEventListener('click', guardarArchivo);
+  $('#btnNuevo').addEventListener('click', () => ponerCodigo('', 'sin_titulo.c'));
+  $('#btnAbrir').addEventListener('click', () => $('#archivo').click());
+  $('#archivo').addEventListener('change', (e) => { abrirArchivo(e.target.files[0]); e.target.value = ''; });
+
+  $('#ejemplos').addEventListener('change', async (e) => {
+    if (e.target.value) {
+      await cargarEjemplo(e.target.value);
+      e.target.value = '';
+    }
+  });
+
+  // ---------- Inicio ----------
+
+  (async function iniciar() {
+    await llenarEjemplos();
+
+    const guardado = leerLocal();
+
+    if (guardado) {
+      ponerCodigo(guardado, 'sin_titulo.c');
+    } else if (!(await cargarEjemplo('factorial.c'))) {
+      ponerCodigo('int main(void)\n{\n  printf("Hola Micro-C\\n");\n}\n', 'sin_titulo.c');
+    }
+
+    limpiarResultados();
+    editor.focus();
+  })();
+})();
+</script>
+</body>
+</html>
