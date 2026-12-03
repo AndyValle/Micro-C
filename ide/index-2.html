@@ -41,6 +41,10 @@
 
 html, body { height: 100%; margin: 0; }
 
+@supports (height: 100dvh) {
+  body { height: 100dvh; }
+}
+
 body {
   display: flex;
   flex-direction: column;
@@ -90,12 +94,13 @@ main {
   min-height: 0;
   display: grid;
   grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  grid-template-rows: minmax(0, 1fr);
   gap: 12px;
   padding: 12px 16px;
 }
 
 @media (max-width: 900px) {
-  main { grid-template-columns: 1fr; grid-auto-rows: minmax(320px, 1fr); }
+  main { grid-template-columns: 1fr; grid-template-rows: none; grid-auto-rows: minmax(320px, 1fr); }
 }
 
 .panel {
@@ -135,12 +140,12 @@ main {
   user-select: none;
 }
 
-#gutter div { padding-right: 9px; }
+#gutter div { height: 20px; padding-right: 9px; }
 #gutter div.error { color: var(--error); font-weight: 700; background: var(--marca); }
 
 .area { position: relative; flex: 1; min-width: 0; }
 
-#editor, #salida {
+#editor, #salida, #gutter {
   font: 13.5px/20px ui-monospace, SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace;
   tab-size: 2;
 }
@@ -278,6 +283,7 @@ footer .resumen { color: var(--suave); }
   const ALTO_LINEA = 20;
   const RELLENO = 10;
   const CLAVE_GUARDADO = 'microc-ide-codigo';
+  const CLAVE_NOMBRE = 'microc-ide-nombre';
 
   const PESTANAS = [
     ['tokens', 'Tokens'],
@@ -296,11 +302,18 @@ footer .resumen { color: var(--suave); }
   // ---------- Almacenamiento (puede fallar; la pagina funciona igual) ----------
 
   function guardarLocal() {
-    try { localStorage.setItem(CLAVE_GUARDADO, editor.value); } catch (e) { /* sin almacenamiento */ }
+    try {
+      localStorage.setItem(CLAVE_GUARDADO, editor.value);
+      localStorage.setItem(CLAVE_NOMBRE, nombreArchivo);
+    } catch (e) { /* sin almacenamiento */ }
   }
 
   function leerLocal() {
     try { return localStorage.getItem(CLAVE_GUARDADO); } catch (e) { return null; }
+  }
+
+  function leerNombreLocal() {
+    try { return localStorage.getItem(CLAVE_NOMBRE) || 'sin_titulo.c'; } catch (e) { return 'sin_titulo.c'; }
   }
 
   // ---------- Editor ----------
@@ -648,7 +661,7 @@ footer .resumen { color: var(--suave); }
     const guardado = leerLocal();
 
     if (guardado) {
-      ponerCodigo(guardado, 'sin_titulo.c');
+      ponerCodigo(guardado, leerNombreLocal());
     } else if (!(await cargarEjemplo('factorial.c'))) {
       ponerCodigo('int main(void)\n{\n  printf("Hola Micro-C\\n");\n}\n', 'sin_titulo.c');
     }
